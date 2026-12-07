@@ -1,53 +1,54 @@
-import { unit } from './config.js';
-
-export function bindInput(canvas, menuClick) {
-  const held = new Set();
-  const pressed = new Set();
-  let pointer = null;
-  const keys = /^(Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Key[WASDJPR]|Escape|Enter|Digit[12])$/;
+export function bindInput(canvas) {
+  const held = new Set(), down = new Set(), up = new Set();
+  const tracked = /^(Arrow\w+|Key[WASDJPRFX]|Space|Shift(Left|Right)|Escape|Enter)$/;
+  const pointer = { x: 0, y: 0, active: false, pressed: false, released: false, secondary: false };
+  const point = event => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = (event.clientX-rect.left)*1280/rect.width;
+    pointer.y = (event.clientY-rect.top)*720/rect.height;
+  };
   window.addEventListener('keydown', event => {
-    if (keys.test(event.code)) event.preventDefault();
-    if (!held.has(event.code)) pressed.add(event.code);
+    if (!tracked.test(event.code)) return;
+    event.preventDefault();
+    if (!held.has(event.code)) down.add(event.code);
     held.add(event.code);
   });
-  window.addEventListener('keyup', event => held.delete(event.code));
+  window.addEventListener('keyup', event => {
+    if (held.delete(event.code)) up.add(event.code);
+  });
   window.addEventListener('blur', () => {
-    held.clear();
-    pressed.clear();
-    pointer = null;
+    held.clear(); down.clear(); up.clear();
+    pointer.active = pointer.pressed = pointer.released = pointer.secondary = false;
   });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('pointerdown', event => {
-    const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * canvas.width / rect.width;
-    const y = (event.clientY - rect.top) * canvas.height / rect.height;
-    if (menuClick(x, y)) return;
+    if (!event.isPrimary) return;
+    point(event);
+    canvas.focus();
     canvas.setPointerCapture(event.pointerId);
-    if (event.button === 2) pressed.add('KeyJ');
-    else if (event.button === 0) pointer = performance.now();
+    if (event.button === 2) pointer.secondary = true;
+    if (event.button === 0) pointer.active = pointer.pressed = true;
   });
+  canvas.addEventListener('pointermove', point);
   canvas.addEventListener('pointerup', event => {
-    if (event.button !== 0 || pointer === null) return;
-    pressed.add(performance.now() - pointer >= 270 ? 'MouseShot' : 'MouseTap');
-    pointer = null;
+    if (!event.isPrimary) return;
+    point(event);
+    if (event.button === 0) { pointer.active = false; pointer.released = true; }
+    if (event.button === 2) pointer.secondary = false;
   });
-  canvas.addEventListener('pointercancel', () => { pointer = null; });
-
-  return () => {
-    const down = (...codes) => codes.some(code => held.has(code));
-    const tap = (...codes) => codes.some(code => pressed.has(code));
-    const move = unit(
-      Number(down('ArrowRight', 'KeyD')) - Number(down('ArrowLeft', 'KeyA')),
-      Number(down('ArrowDown', 'KeyS')) - Number(down('ArrowUp', 'KeyW')),
-    );
-    const input = {
-      move, pass: tap('Space'), mouseTap: tap('MouseTap'),
-      shoot: tap('ShiftLeft', 'ShiftRight', 'MouseShot'),
-      sprint: down('ShiftLeft', 'ShiftRight'), tackle: tap('KeyJ'),
-      press: down('KeyJ'), pause: tap('Escape', 'KeyP'), start: tap('Enter'),
-      restart: tap('KeyR'), amateur: tap('Digit1'), pro: tap('Digit2'),
-    };
-    pressed.clear();
-    return input;
+  canvas.addEventListener('pointercancel', () => {
+    pointer.active = pointer.pressed = pointer.released = pointer.secondary = false;
+  });
+  return {
+    held, down, up, pointer,
+    move() {
+      const on = (...keys) => keys.some(key => held.has(key));
+      return { x: +on('KeyD','ArrowRight') - +on('KeyA','ArrowLeft'),
+        y: +on('KeyS','ArrowDown') - +on('KeyW','ArrowUp') };
+    },
+    clear() {
+      down.clear(); up.clear();
+      pointer.pressed = pointer.released = false;
+    },
   };
 }

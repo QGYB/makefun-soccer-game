@@ -1,148 +1,78 @@
-import { clamp, direction, distance, field, unit } from './config.js';
-import { kick } from './physics.js';
+import { formation, numbers, pitch, gap, clamp, teams } from './config.js';
 
-const formation = [
-  [39, 54, 0], [164, -115, 4], [174, 115, 5],
-  [300, -148, 7], [304, 150, 11], [420, 0, 9],
-];
-
-export function makePlayers(state) {
-  return [0, 1].flatMap(team => formation.map(([depth, lane, number], slot) => {
-    const facing = direction(state, team);
-    const homeX = (facing === 1 ? field.left : field.right) + depth * facing;
-    const homeY = field.cy + lane * (team ? -1 : 1);
-    return { team, slot, number, homeX, homeY, x: homeX, y: homeY,
-      fx: facing, fy: 0, stamina: 1, cooldown: 0 };
-  }));
+export function spawnPlayers(direction) {
+  return teams.flatMap((team,index) => formation.map(([x,y],slot) => ({
+    team:index,slot,number:numbers[slot],name:team.names[slot],y,
+    x:direction(index)>0 ? x : pitch.width-x,
+    stamina:1,fx:direction(index),fy:0,step:slot,speed:0,cooldown:0,
+  })));
 }
 
-function nearest(players, target) {
-  return players.reduce((best, player) => !best || distance(player, target) < distance(best, target) ? player : best, null);
+export function closest(players, point) {
+  return players.reduce((best,p) => !best || gap(p,point)<gap(best,point) ? p : best,null);
 }
 
-export function selectPlayer(state) {
-  const outfield = state.players.filter(player => player.team === 0 && player.slot);
-  return state.ball.owner?.team === 0 && state.ball.owner.slot
-    ? state.ball.owner : nearest(outfield, state.ball);
-}
-
-function movePlayer(player, aim, speed, dt, sprint = false) {
-  const effort = Math.hypot(aim.x, aim.y);
-  player.stamina = clamp(player.stamina + (sprint && effort ? -0.24 : 0.15) * dt, 0, 1);
-  const pace = speed * (0.69 + 0.31 * player.stamina) * (sprint ? 1 + 0.42 * player.stamina : 1);
-  player.x = clamp(player.x + aim.x * pace * dt, field.left + 11, field.right - 11);
-  player.y = clamp(player.y + aim.y * pace * dt, field.top + 11, field.bottom - 11);
-  if (effort) {
-    player.fx = aim.x;
-    player.fy = aim.y;
+export function advancePlayer(p, vector, dt, sprint, belief) {
+  const length = Math.hypot(vector.x,vector.y);
+  const exerting = sprint && length>0.15;
+  p.stamina = clamp(p.stamina+(exerting ? -0.22 : length>0.1 ? 0.1 : 0.16)*dt,0,1);
+  p.cooldown = Math.max(0,p.cooldown-dt);
+  p.speed = Math.min(1,length)*(exerting ? 13.7 : 8.8)*(0.65+0.35*p.stamina)*(0.84+0.34*belief);
+  if (length>0.01) {
+    p.fx = vector.x/length;
+    p.fy = vector.y/length;
+    p.x = clamp(p.x+p.fx*p.speed*dt,0.95,pitch.width-0.95);
+    p.y = clamp(p.y+p.fy*p.speed*dt,0.95,pitch.height-0.95);
   }
+  p.step += p.speed*dt*2.5;
 }
 
-function pass(state, player) {
-  const opponents = state.players.filter(other => other.team !== player.team);
-  const facing = direction(state, player.team);
-  let best = null;
-  let high = -Infinity;
-  for (const other of state.players) {
-    if (other === player || other.team !== player.team || !other.slot) continue;
-    const length = distance(player, other);
-    const space = distance(other, nearest(opponents, other));
-    const score = (other.x - player.x) * facing * 0.42 + Math.min(space, 130) * 0.68
-      - Math.abs(length - 165) * 0.54 - (length < 33 ? 100 : 0);
-    if (score > high) {
-      high = score;
-      best = other;
-    }
+export function passingTarget(player, players, direction, aim = null) {
+  const opponents = players.filter(p => p.team!==player.team);
+  let best = null, bestScore = -Infinity;
+  for (const p of players) {
+    if (p===player || p.team!==player.team || p.slot===0) continue;
+    const distance = gap(p,player);
+    const room = Math.min(...opponents.map(r => gap(p,r)));
+    const dx = p.x-player.x, dy = p.y-player.y;
+    const lane = Math.min(...opponents.map(r => {
+      const t = clamp(((r.x-player.x)*dx+(r.y-player.y)*dy)/Math.max(1,distance**2),0.1,0.95);
+      return Math.hypot(r.x-player.x-t*dx,r.y-player.y-t*dy);
+    }));
+    const alignment = aim ? (p.x-player.x)*aim.x+(p.y-player.y)*aim.y : 0;
+    const score = Math.min(room,14)+Math.min(lane,10)*1.5+(p.x-player.x)*direction*0.16-Math.abs(distance-15)*0.38
+      + alignment*0.14;
+    if (score>bestScore) { best = p; bestScore = score; }
   }
-  if (best) kick(state.ball, best.x + best.fx * 9, best.y + best.fy * 9,
-    clamp(215 + distance(player, best) * 0.91, 265, 630));
+  return best;
 }
 
-function shoot(state, player, lift) {
-  const facing = direction(state, player.team);
-  const x = facing === 1 ? field.right + 19 : field.left - 19;
-  const keeper = state.players.find(other => other.team !== player.team && !other.slot);
-  const y = field.cy + (keeper.y >= field.cy ? -37 : 37);
-  kick(state.ball, x, y, 565 + player.stamina * 85, lift);
-}
-
-function tackle(state, player, reach) {
-  const carrier = state.ball.owner;
-  if (!carrier || player.team === carrier.team || player.cooldown || distance(player, carrier) > reach) return false;
-  state.ball.owner = player;
-  state.possessionGrace = 0.48;
-  player.cooldown = 0.82;
-  carrier.cooldown = 0.42;
-  return true;
-}
-
-export function stepPlayers(state, input, dt, sound) {
-  const { ball, players } = state;
-  const controlled = state.controlled = selectPlayer(state);
-  const hunters = [controlled, nearest(players.filter(player => player.team === 1 && player.slot), ball)];
-  const pro = state.difficulty === 'Pro';
-  state.possessionGrace = Math.max(0, state.possessionGrace - dt);
-  for (const player of players) {
-    player.cooldown = Math.max(0, player.cooldown - dt);
-    if (player === controlled) {
-      const aim = input.press && !Math.hypot(input.move.x, input.move.y) && ball.owner !== player
-        ? unit(ball.x - player.x, ball.y - player.y) : input.move;
-      movePlayer(player, aim, 193, dt, input.sprint || input.press);
-      if (ball.owner === player) {
-        if (input.shoot) {
-          shoot(state, player, 124);
-          sound('shot');
-        } else if (input.pass || input.mouseTap) {
-          pass(state, player);
-          sound('pass');
-        }
-      } else if ((input.tackle || input.mouseTap || input.press) && !state.possessionGrace && tackle(state, player, 34)) {
-        sound('pass');
-      }
-      continue;
-    }
-
-    const facing = direction(state, player.team);
-    const enemyGoal = facing === 1 ? field.right : field.left;
-    let x = player.homeX + (ball.x - field.cx) * 0.32;
-    let y = player.homeY + (ball.y - field.cy) * 0.23;
-    if (!player.slot) {
-      x = player.homeX;
-      y = clamp(ball.y, field.cy - 42, field.cy + 42);
-      if (!ball.owner && distance(player, ball) < 60) {
-        x = ball.x;
-        y = ball.y;
-      }
-      if (ball.owner === player) pass(state, player);
-    } else if (ball.owner === player) {
-      x = enemyGoal;
-      y = field.cy + Math.sin(player.slot) * 38;
-      if (Math.abs(enemyGoal - player.x) < (pro ? 275 : 210)
-          && Math.abs(player.y - field.cy) < 133 && !state.possessionGrace) {
-        shoot(state, player, pro ? 90 : 51);
-        sound('shot');
-      } else if (!state.possessionGrace && players.some(other => other.team !== player.team && distance(other, player) < 29)) {
-        pass(state, player);
-        sound('pass');
-      }
-    } else if (player === hunters[player.team] && ball.owner?.team !== player.team) {
-      x = ball.x + ball.vx * 0.13;
-      y = ball.y + ball.vy * 0.13;
-      if (!state.possessionGrace && tackle(state, player, pro ? 25 : 19)) sound('pass');
-    } else if (ball.owner?.team === player.team) {
-      x += facing * (player.slot > 2 ? 102 : 48);
-      y += Math.sin(state.elapsed * 1.8 + player.slot) * 30;
-    }
-    const speed = player.team ? (pro ? 179 : 132) : 153;
-    movePlayer(player, distance(player, { x, y }) > 6 ? unit(x - player.x, y - player.y)
-      : { x: 0, y: 0 }, speed, dt, player === hunters[player.team]);
+export function runAI(p, match, pressers, dt) {
+  const {ball,players} = match;
+  const sign = match.direction(p.team);
+  const ownGoal = sign>0 ? 0 : pitch.width;
+  const owns = ball.owner?.team===p.team;
+  const advancing = p.team===0 ? match.belief : 0.53;
+  let target, burst = false;
+  if (p.slot===0) {
+    const near = Math.abs(ball.x-ownGoal)<18;
+    const rush = near && !owns && Math.abs(ball.x-ownGoal)<8 && Math.abs(ball.y-34)<10;
+    target = { x:ownGoal+sign*(rush ? 4.5 : near ? 2.3 : 3.5),
+      y:clamp(34+(ball.y-34)*(near ? 0.55 : 0.2),28,40) };
+  } else if (ball.owner===p) {
+    const rival = closest(players.filter(q=>q.team!==p.team && q.slot!==0),p);
+    target = {x:p.x+sign*10,y:clamp(p.y+(34-p.y)*0.14+(gap(rival,p)<6 ? (p.y>rival.y ? 5 : -5) : 0),10,58)};
+    burst = gap(rival,p)<8 && p.stamina>0.2;
+  } else if (pressers[p.team]===p && !owns) {
+    target = { x:ball.x+ball.vx*0.13, y:ball.y+ball.vy*0.13 };
+    burst = p.stamina>0.25 && gap(p,ball)<16;
+  } else {
+    const [baseX,baseY] = formation[p.slot];
+    const orientedBall = sign>0 ? ball.x : pitch.width-ball.x;
+    const shift = (orientedBall-53)*0.57+(owns ? 9 : -5);
+    const x = clamp(baseX+shift,8,96);
+    target = {x:sign>0 ? x : pitch.width-x,
+      y:clamp(baseY+(ball.y-34)*0.28 + Math.sin(match.elapsed*1.6+p.slot)*2.6,5,63)};
   }
-
-  if (!ball.owner && !ball.lock && ball.z < 14) {
-    const candidate = nearest(players.filter(player => !player.cooldown), ball);
-    if (candidate && distance(candidate, ball) < (candidate.slot ? 17 : 22)) {
-      ball.owner = candidate;
-      state.possessionGrace = candidate.team ? (pro ? 0.35 : 0.68) : 0.42;
-    }
-  }
+  advancePlayer(p,{x:(target.x-p.x)*0.47,y:(target.y-p.y)*0.47},dt,burst,advancing);
 }
