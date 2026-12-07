@@ -1,15 +1,26 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
-<title>Comeback Kings</title>
-<style>
-  * { box-sizing: border-box }
-  body { margin: 0; min-height: 100dvh; display:grid; place-items:center; background:#070d12; color:white; font:16px system-ui }
-  canvas { width:min(100vw,177.78dvh); height:auto; display:block; touch-action:none; outline:none }
-  canvas:focus-visible { outline:2px solid #f5d478; outline-offset:-3px }
-</style>
-<canvas id="match" width="1280" height="720" tabindex="0" aria-label="Comeback Kings soccer. Enter starts Comeback, F starts Full Match. WASD or arrows move, Space passes, Shift charges a shot or sprints, J tackles, P pauses, X substitutes."></canvas>
-<script type="module" src="./src/main.js"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>Comeback Kings</title>
+</head>
+<body>
+  <main id="broadcast">
+    <canvas width="1280" height="720" aria-label="Comeback Kings soccer pitch"></canvas>
+    <section id="menu" aria-label="Match selection">
+      <p>KINGSFORD PARK <span> / </span> NIGHT MATCH</p>
+      <h1>COMEBACK<br><em>KINGS</em></h1>
+      <div class="choices">
+        <button data-mode="comeback">Comeback <small>70′ · Down 0–2</small></button>
+        <button data-mode="full">Full Match <small>90 minutes · From 0–0</small></button>
+      </div>
+    </section>
+    <button id="again" hidden>Play Again <small>R</small></button>
+  </main>
+  <script type="module" src="./src/boot.js"></script>
+</body>
 </html>
