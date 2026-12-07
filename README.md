@@ -4,36 +4,24 @@
 
 # Comeback Kings
 
-Kingsford Athletic are two goals down against Northgate United. The floodlights are on, the stand is packed, and there are twenty minutes left.
-
-## How to play
-
-Run `node serve.ts` and open the local URL it prints. Choose **Comeback** to start at 70:00, or **Full Match** for a 0–0 kickoff and a change of ends at half-time. Both modes end at 90:00. A full match takes about seven and a half minutes of live play.
-
-The gold ring marks your player. Follow completed passes with the receiving player and hold press to close down if Northgate take the ball. Aim toward either side of the goal with up or down as you release a shot. The touchlines and end boards keep the ball in play.
-
-| Action | Control |
-| --- | --- |
-| Move | WASD or arrows |
-| Pass | Space or click the pitch |
-| Shoot | Hold and release Shift or hold and release a click on the pitch |
-| Sprint | Hold Shift while moving |
-| Press and tackle | Hold J or right-click |
-| Substitute the most tired eligible outfielder | X or the Sub button, twice per match |
-| Pause or resume | P or Esc |
-| Start Comeback or continue at half-time | Enter |
-| Start Full Match from the title | F |
-| Play again | R |
-
 ## Why this game works
 
-At 70:00, the quickest way to change the match is to move Northgate's press. Carry the ball across the pitch and pass into the space the press leaves open. A completed pass builds belief, which helps Kingsford cover the next run more quickly and brings the crowd up with them.
+Two goals down under the floodlights, every pass can bring Kingsford Park back to life. Find the runner, win the ball back early, and leave time to place your shot.
 
-A charged shot gives you more pace and lift, but charging on the move uses sprint stamina. Create room before winding up, and use your two substitutions to refresh the most tired outfield players.
+Comeback begins at 70:00 with Kingsford Athletic trailing Northgate United 0–2. Full Match starts level and swaps ends after 45 minutes.
 
-## Test run
+Run `node serve.ts` and open http://localhost:8080. Click a mode to start.
 
-- Headless Chromium rendered the title and verified movement, a completed pass, substitution, the running clock and pause/resume. A controlled position produced a charged goal for 1–2. Advancing the clock to the final minute verified full-time at 90:00 and restart. Full Match started 0–0, reached half-time and switched ends.
-- Headed Chromium verified a mouse start, P to pause and a mouse resume. Both browser runs logged zero console errors and zero external requests.
-- Two packaging runs into `out` produced byte-identical output. The dossier was 774,645 bytes. All four browser captures decoded as 1280×720 JPEGs under 256 KiB.
+| Input | Action |
+| --- | --- |
+| Arrows or WASD | Move and aim |
+| Space or X | Send a ground pass toward a teammate |
+| Hold Shift or Z, then release | Charge and strike |
+| S | Close down and tackle out of possession, or move down with the ball |
+| Tab or 1 / 2 | Freshen the most tired or second-most tired outfield player |
+| M | Toggle sound |
+| R or Play Again | Restart the current mode at full time |
 
+Completed passes, tackles won, and shots on target build belief. Listen for the crowd as the meter climbs. Charge longer for more pace and lift, and aim up or down to pick a corner. A full charge from too close can carry the ball over the bar. Tired legs lose pace, so use the two changes when you need a fresh runner.
+
+The four views in `shots.json` freeze a kickoff, a rising shot, a goal celebration, and full time. Run `MAKEFUN_OUTPUT_DIR=out node main.ts` to collect the playable files, screenshots, and dossier.

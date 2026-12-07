@@ -1,6 +1,6 @@
 [
-  { "name": "start", "query": "?shot=start&seed=1", "file": "1-kickoff.jpg" },
-  { "name": "play", "query": "?shot=play&seed=1", "file": "2-action.jpg" },
-  { "name": "goal", "query": "?shot=goal&seed=1", "file": "3-goal.jpg" },
-  { "name": "end", "query": "?shot=end&seed=1", "file": "4-fulltime.jpg" }
+  { "name": "1-kickoff.jpg", "query": "?shot=kickoff" },
+  { "name": "2-action.jpg", "query": "?shot=action" },
+  { "name": "3-goal.jpg", "query": "?shot=goal" },
+  { "name": "4-fulltime.jpg", "query": "?shot=fulltime" }
 ]

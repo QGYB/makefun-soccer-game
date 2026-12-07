@@ -1,30 +1,27 @@
-import { createReadStream, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('./game', import.meta.url));
-const mime: Record<string, string> = {
+const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
 };
 
-createServer((request, response) => {
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
+createServer(async (request, response) => {
   try {
-    const url = new URL(request.url ?? '/', 'http://localhost');
-    const path = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
-    if (!path.startsWith(root + sep) || !statSync(path).isFile()) {
-      response.writeHead(404).end();
+    const address = new URL(request.url ?? '/', 'http://localhost');
+    const path = resolve(root, '.' + decodeURIComponent(address.pathname === '/' ? '/index.html' : address.pathname));
+    if (!path.startsWith(root + sep)) {
+      response.writeHead(403).end('Outside game directory');
       return;
     }
-    response.setHeader('Content-Type', mime[extname(path)] ?? 'application/octet-stream');
-    if (request.method === 'HEAD') response.end();
-    else createReadStream(path).on('error', () => response.destroy()).pipe(response);
+    const body = await readFile(path);
+    response.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
+    response.end(body);
   } catch {
-    response.writeHead(404).end();
+    response.writeHead(404).end('Game file unavailable');
   }
-}).listen(8080, () => console.log('Harbour Lights FC is ready at http://localhost:8080'));
+}).listen(8080, '127.0.0.1', () => console.log('Comeback Kings → http://localhost:8080'));
