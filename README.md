@@ -2,29 +2,38 @@
 [![rank](https://make.fun/badge/best-soccer-game-20261207-1600/QGYB/makefun-soccer-game/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 [![reward](https://make.fun/badge/best-soccer-game-20261207-1600/QGYB/makefun-soccer-game/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
-# Harbour Lights FC
+# Comeback Kings
 
-Take the amber shirts of Harbour Lights into a six-a-side match against Dockside Rovers at Quayside Ground. Each half lasts 90 real seconds, with the match clock counting up to 90:00. The teams swap ends at half-time.
+Kingsford Athletic are two goals down against Northgate United. The floodlights are on, the stand is packed, and there are twenty minutes left.
 
-## Play
+## How to play
 
-Run `node serve.ts` with Node 22 or newer and visit http://localhost:8080. With another static server, open the served `game/index.html`. Choose Amateur or Pro, then click Start Match or press Enter.
+Run `node serve.ts` and open the local URL it prints. Choose **Comeback** to start at 70:00, or **Full Match** for a 0–0 kickoff and a change of ends at half-time. Both modes end at 90:00. A full match takes about seven and a half minutes of live play.
 
-| Input | Action |
+The gold ring marks your player. Follow completed passes with the receiving player and hold press to close down if Northgate take the ball. Aim toward either side of the goal with up or down as you release a shot. The touchlines and end boards keep the ball in play.
+
+| Action | Control |
 | --- | --- |
-| WASD or arrows | Move the selected player |
-| Space or click | Pass to a teammate with room |
-| Shift or hold and release click | Chip a shot toward goal. Hold Shift while moving to sprint. |
-| J or right-click | Tackle. Hold J to close down the ball carrier. |
-| P or Esc | Pause or resume |
-| R | Play again at full-time |
+| Move | WASD or arrows |
+| Pass | Space or click the pitch |
+| Shoot | Hold and release Shift or hold and release a click on the pitch |
+| Sprint | Hold Shift while moving |
+| Press and tackle | Hold J or right-click |
+| Substitute the most tired eligible outfielder | X or the Sub button, twice per match |
+| Pause or resume | P or Esc |
+| Start Comeback or continue at half-time | Enter |
+| Start Full Match from the title | F |
+| Play again | R |
 
 ## Why this game works
 
-The ring and stamina bar tell you who you control and how long they can keep sprinting. Teammates run into space as you carry the ball, and Pro gives Rovers more pace when closing you down. The raised ball and its ground shadow show when a chip is out of reach. Shot URLs in `shots.json` freeze the regular renderer at four match moments.
+At 70:00, the quickest way to change the match is to move Northgate's press. Carry the ball across the pitch and pass into the space the press leaves open. A completed pass builds belief, which helps Kingsford cover the next run more quickly and brings the crowd up with them.
 
-### Test run
+A charged shot gives you more pace and lift, but charging on the move uses sprint stamina. Create room before winding up, and use your two substitutions to refresh the most tired outfield players.
 
-- Headless Chrome rendered the kickoff title, action at 34:12, a 2–1 goal celebration, and a 3–2 full-time result at 90:00. The four 1280 × 720 JPEGs are each under 256 KiB.
-- A browser playtest selected Pro with the mouse, started the match, paused with P, and resumed with the button. The clock stopped during pause and advanced after resume. Chrome reported zero page errors or external requests.
-- A scripted simulation checked movement, sprint stamina, passing, chipping, tackling, post rebounds, scoring, the conceding team's kickoff, the halftime switch, and the 90:00 finish.
+## Test run
+
+- Headless Chromium rendered the title and verified movement, a completed pass, substitution, the running clock and pause/resume. A controlled position produced a charged goal for 1–2. Advancing the clock to the final minute verified full-time at 90:00 and restart. Full Match started 0–0, reached half-time and switched ends.
+- Headed Chromium verified a mouse start, P to pause and a mouse resume. Both browser runs logged zero console errors and zero external requests.
+- Two packaging runs into `out` produced byte-identical output. The dossier was 774,645 bytes. All four browser captures decoded as 1280×720 JPEGs under 256 KiB.
+
